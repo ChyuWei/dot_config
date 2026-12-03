@@ -17,6 +17,7 @@
 (declare-function my/local-leader-def "editor-keys")
 (declare-function my/prose-apply-heading-scales "lang-prose")
 (declare-function my/prose-layout "lang-prose")
+(declare-function my/ui--refresh-org-table-face "ui-appearance")
 (declare-function org-appear-mode "org-appear")
 (declare-function org-babel-do-load-languages "org")
 (declare-function org-link-preview-region "ol")
@@ -27,6 +28,7 @@
 (declare-function org-modern-indent-mode "org-modern-indent")
 (declare-function org-modern-mode "org-modern")
 (declare-function org-set-emph-re "org")
+(declare-function pretty-tables-for-org-mode "pretty-tables-for-org")
 (defvar org-directory)
 (defvar org-export-backends)
 
@@ -42,7 +44,7 @@
   (setq
    org-startup-indented t
    org-startup-with-inline-images t
-   org-image-actual-width '(800)
+   org-image-actual-width '(640)
    org-hide-emphasis-markers t
    org-pretty-entities t
    org-ellipsis "…"
@@ -87,6 +89,8 @@
    org-confirm-babel-evaluate nil)
 
   (my/prose-apply-heading-scales "org-level-")
+  (when (fboundp 'my/ui--refresh-org-table-face)
+    (my/ui--refresh-org-table-face))
 
   (advice-add 'org-babel-execute-src-block :before #'my/org--load-babel-languages)
   (add-hook 'org-babel-after-execute-hook #'my/org--redisplay-babel-images)
@@ -238,6 +242,8 @@ Supports `:file', `:theme', `:layout', `:sketch', and `:cmdline'."
   :ensure t
   :defer t
   :custom
+  ;; Let `pretty-tables-for-org-mode' handle Org table layout and wrapping.
+  (org-modern-table nil)
   (org-modern-fold-stars
    '(("▶" . "▼") ("▷" . "▽") ("▸" . "▾") ("▹" . "▿"))))
 
@@ -273,6 +279,8 @@ Supports `:file', `:theme', `:layout', `:sketch', and `:cmdline'."
 (defun my/org-setup ()
   "Enable reading/writing minor modes in Org buffers."
   (org-modern-mode 1)
+  (when (require 'pretty-tables-for-org nil t)
+    (pretty-tables-for-org-mode 1))
   (org-appear-mode 1)
   (my/prose-layout)
   (setq-local electric-pair-inhibit-predicate

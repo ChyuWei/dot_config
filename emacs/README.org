@@ -14,52 +14,115 @@
 - 按键层（[[file:lisp/editor/editor-keys.el][editor-keys.el]]）保持极薄，只管理全局通用 =SPC= 键位与多态注册接口（=my/leader-def= / =my/local-leader-def=）；各语言与领域模块自包含自己的 mode、LSP、工具及 =SPC m= 多态键位，增删语言只需增删单个文件。
 - [[file:init.el][init.el]] 作为唯一装配入口，通过 =my/dag-wire= 将启动激活函数编排到 4 个生命周期阶段（=after-init= → =startup= → =window-ready= → =idle=），可随时执行 =M-x my/hooks-describe= 查看拓扑顺序与各节点耗时。
 
-| 层级 | 文件 | 职责 |
-|------+------+------|
-| 入口 | [[file:early-init.el][early-init.el]] | 启动 GC/handler 优化、流畅度开关、macOS 标题栏融合、暖纸红绿色弱高对比主题 |
-| 入口 | [[file:init.el][init.el]] | 按 5 个语义层装配模块 + 4 阶段启动 DAG（=my/dag-wire=） |
-| =core/= | [[file:lisp/core/core-hooks.el][core-hooks.el]] | 生命周期 hook、Kahn 拓扑调度（=my/dag-wire=）、=my/hooks-describe=、=my/reload-config= |
-| =core/= | [[file:lisp/core/core-packages.el][core-packages.el]] | ELPA 清华镜像、=var/package-quickstart.elc= 极速加载、=use-package=、=no-littering= |
-| =core/= | [[file:lisp/core/core-env.el][core-env.el]] | GUI Shell PATH 纯数据缓存（=var/exec-path.eld=）+ =envrc=（=direnv=）按目录环境隔离 |
-| =core/= | [[file:lisp/core/core-defaults.el][core-defaults.el]] | 纯内置编辑、备份、滚动、历史、=*scratch*=、彩色 =compile=、单窗 =ediff= |
-| =editor/= | [[file:lisp/editor/editor-evil.el][editor-evil.el]] | Evil（仅 Vim 方案）、=evil-collection=、=gc= 注释、=kirigami=、=avy=、=expreg=、=vundo= |
-| =editor/= | [[file:lisp/editor/editor-keys.el][editor-keys.el]] | 薄键位层：全局 =SPC= + 沿 =major-mode= 继承链动态分发的 =SPC m= |
-| =editor/= | [[file:lisp/editor/editor-macos.el][editor-macos.el]] | macOS 专属：=macism= 自动切中英文、=emt= 分词、=Cmd= 键（=s-f= → =consult-line=）、剪贴板贴图 |
-| =ui/= | [[file:lisp/ui/ui-appearance.el][ui-appearance.el]] | 字体与 CJK 2:1 缩放、零分配原生 modeline、明暗主题切换（=SPC u t=）、=diff-hl=、=popper= 弹窗管理 |
-| =ui/= | [[file:lisp/ui/ui-completion.el][ui-completion.el]] | Vertico（固定 10 行 + directory + repeat）、Consult、Embark、Corfu/Cape/Tempel、=imenu-list= |
-| =ui/= | [[file:lisp/ui/ui-dired.el][ui-dired.el]] | Dired + =gls= 目录优先 + 点文件显隐（=H=）+ Dirvish 侧边栏（=SPC e= / =SPC E=，任意目录入口自动接管） |
-| =lang/= | [[file:lisp/lang/lang-base.el][lang-base.el]] | 编程公共底座：tree-sitter 注册、Eglot（零日志、按需启动）、Flymake、Apheleia、代码辅助 |
-| =lang/= | [[file:lisp/lang/lang-prose.el][lang-prose.el]] | 写作公共底座：Olivetti 居中（=SPC u z=）、标题层级、中英混排软折行 |
-| =lang/= | [[file:lisp/lang/lang-markdown.el][lang-markdown.el]] | Markdown（=gfm-mode= + =edit-indirect= + =SPC m h= 源码/渲染切换） |
-| =lang/= | [[file:lisp/lang/lang-org.el][lang-org.el]] | Org（=org-modern=、=org-appear=、中文无缝强调、延迟 Babel 与导出器、=merman-cli= / =d2= 原生出图） |
-| =lang/= | [[file:lisp/lang/lang-rust.el][lang-rust.el]] | Rust（=rust-ts-mode= + =cargo-transient= + =SPC m=） |
-| =lang/= | [[file:lisp/lang/lang-go.el][lang-go.el]] | Go（=go/go-mod-ts-mode= + =gopls= + 保存自动整理 imports + =gofmt= + =SPC m=） |
-| =lang/= | [[file:lisp/lang/lang-elixir.el][lang-elixir.el]] | Elixir / HEEx（=elixir/heex-ts-mode= + Expert LSP + Mix/ExUnit/IEx + =SPC m=） |
-| =lang/= | [[file:lisp/lang/lang-typst.el][lang-typst.el]] | Typst（=typst-ts-mode= + Tinymist LSP） |
-| =tools/= | [[file:lisp/tools/tools-proxy.el][tools-proxy.el]] | 会话临时代理开关（=SPC u p=，自动排除 localhost，modeline 显示 🫡） |
-| =tools/= | [[file:lisp/tools/tools-apps.el][tools-apps.el]] | Magit（=SPC g=）、Difftastic（=SPC g D=）、Ghostel（=SPC A t=）、Pilish（=SPC A p=）、Appine（=SPC A a=） |
+| 层级    | 文件             | 职责                                                                                            |
+|---------+------------------+-------------------------------------------------------------------------------------------------|
+| 入口    | [[file:early-init.el][early-init.el]]    | 启动 GC/handler 优化、流畅度开关、macOS 标题栏融合、暖纸红绿色弱高对比主题                      |
+| 入口    | [[file:init.el][init.el]]          | 按 5 个语义层装配模块 + 4 阶段启动 DAG（=my/dag-wire=）                                           |
+| =core/=   | [[file:lisp/core/core-hooks.el][core-hooks.el]]    | 生命周期 hook、Kahn 拓扑调度（=my/dag-wire=）、=my/hooks-describe=、=my/reload-config=                |
+| =core/=   | [[file:lisp/core/core-packages.el][core-packages.el]] | ELPA 清华镜像、=var/package-quickstart.elc= 极速加载、=use-package=、=no-littering=                   |
+| =core/=   | [[file:lisp/core/core-env.el][core-env.el]]      | GUI Shell PATH 纯数据缓存（=var/exec-path.eld=）+ =envrc=（=direnv=）按目录环境隔离                   |
+| =core/=   | [[file:lisp/core/core-defaults.el][core-defaults.el]] | 纯内置编辑、备份、滚动、历史、=*scratch*=、彩色 =compile=、单窗 =ediff=                               |
+| =editor/= | [[file:lisp/editor/editor-evil.el][editor-evil.el]]   | Evil（仅 Vim 方案）、=evil-collection=、=gc= 注释、=kirigami=、=avy=、=expreg=、=vundo=                     |
+| =editor/= | [[file:lisp/editor/editor-keys.el][editor-keys.el]]   | 薄键位层：全局 =SPC= + 沿 =major-mode= 继承链动态分发的 =SPC m=                                       |
+| =editor/= | [[file:lisp/editor/editor-macos.el][editor-macos.el]]  | macOS 专属：=macism= 自动切中英文、=emt= 分词、=Cmd= 键（=s-f= → =consult-line=）、剪贴板贴图             |
+| =ui/=     | [[file:lisp/ui/ui-appearance.el][ui-appearance.el]] | 字体与 CJK 2:1 缩放、零分配原生 modeline、明暗主题切换（=SPC u t=）、=diff-hl=、=popper= 弹窗管理     |
+| =ui/=     | [[file:lisp/ui/ui-completion.el][ui-completion.el]] | Vertico（固定 10 行 + directory + repeat）、Consult、Embark、Corfu/Cape/Tempel、=imenu-list=      |
+| =ui/=     | [[file:lisp/ui/ui-dired.el][ui-dired.el]]      | Dired + =gls= 目录优先 + 点文件显隐（=H=）+ Dirvish 侧边栏（=SPC e= / =SPC E=，任意目录入口自动接管）   |
+| =lang/=   | [[file:lisp/lang/lang-base.el][lang-base.el]]     | 编程公共底座：tree-sitter 注册、Eglot（零日志、按需启动）、Flymake、Apheleia、代码辅助          |
+| =lang/=   | [[file:lisp/lang/lang-prose.el][lang-prose.el]]    | 写作公共底座：Olivetti 居中（=SPC u z=）、标题层级、中英混排软折行                                |
+| =lang/=   | [[file:lisp/lang/lang-markdown.el][lang-markdown.el]] | Markdown（=gfm-mode= + =edit-indirect= + =SPC m h= 源码/渲染切换）                                    |
+| =lang/=   | [[file:lisp/lang/lang-org.el][lang-org.el]]      | Org（=org-modern=、=org-appear=、中文无缝强调、延迟 Babel 与导出器、=merman-cli= / =d2= 原生出图）      |
+| =lang/=   | [[file:lisp/lang/lang-rust.el][lang-rust.el]]     | Rust（=rust-ts-mode= + =cargo-transient= + =SPC m=）                                                  |
+| =lang/=   | [[file:lisp/lang/lang-go.el][lang-go.el]]       | Go（=go/go-mod-ts-mode= + =gopls= + 保存自动整理 imports + =gofmt= + =SPC m=）                          |
+| =lang/=   | [[file:lisp/lang/lang-elixir.el][lang-elixir.el]]   | Elixir / HEEx（=elixir/heex-ts-mode= + Expert LSP + Mix/ExUnit/IEx + =SPC m=）                      |
+| =lang/=   | [[file:lisp/lang/lang-typst.el][lang-typst.el]]    | Typst（=typst-ts-mode= + Tinymist LSP）                                                           |
+| =tools/=  | [[file:lisp/tools/tools-proxy.el][tools-proxy.el]]   | 会话临时代理开关（=SPC u p=，自动排除 localhost，modeline 显示 🫡）                               |
+| =tools/=  | [[file:lisp/tools/tools-apps.el][tools-apps.el]]    | Magit（=SPC g=）、Difftastic（=SPC g D=）、Ghostel（=SPC A t=）、Pilish（=SPC A p=）、Appine（=SPC A a=） |
+
+* 启动生命周期 DAG
+
+[[file:init.el][init.el]] 通过 =my/dag-wire= 把启动激活按 4 个阶段拓扑编排；在 Emacs 中将光标移到下方代码块按 =C-c C-c= 可直接调用 =merman-cli= 生成并内联预览 SVG，平时也可执行 =M-x my/hooks-describe= 查看实际执行顺序与耗时。
+
+#+begin_src mermaid :file images/startup-dag.svg
+flowchart TB
+  early["early-init.el<br/>GC / 流畅度 / 主题 / 标题栏"] --> init["init.el<br/>5 层声明式模块加载"]
+  init --> s1
+
+  subgraph s1["Stage 1: my/after-init-hook（访问命令行文件前）"]
+    direction LR
+    modeline["modeline"]
+    line_nums["line-nums"]
+    treesit["treesit"]
+    files["files"]
+    editing["editing"]
+    macos_keys["macos-keys"]
+  end
+
+  s1 --> s2
+
+  subgraph s2["Stage 2: my/startup-hook（命令行参数处理后）"]
+    scratch["scratch<br/>persistent-scratch"]
+  end
+
+  s2 --> s3
+
+  subgraph s3["Stage 3: my/window-ready-hook（窗口就绪、首次输入前）"]
+    direction TB
+    evil["evil"]
+    display["display"]
+    popper["popper"]
+    completion["completion"]
+    env["env<br/>PATH 缓存"]
+    dired["dired<br/>gls"]
+    proxy["proxy"]
+    eglot_retry["eglot-retry"]
+    keys["keys<br/>SPC / which-key"]
+
+    display --> env
+    env --> dired
+    env --> proxy
+    env --> eglot_retry
+    evil --> keys
+    completion --> keys
+  end
+
+  s3 --> s4
+
+  subgraph s4["Stage 4: my/idle-hook（空闲 1s 后后台延迟激活）"]
+    direction LR
+    session["session"]
+    formatting["formatting<br/>apheleia"]
+    companions["companions<br/>surround / matchit / kirigami"]
+    diff_hl["diff-hl"]
+    direnv["direnv<br/>envrc"]
+    cjk["cjk<br/>emt"]
+  end
+#+end_src
+
+#+RESULTS:
+[[file:images/startup-dag.svg]]
 
 * 常用全局快捷键速查
 
-| 分类 | 键位 | 说明 |
-|------+------+------|
-| 文件与搜索 | =SPC SPC= / =SPC ,= / =SPC /= / =SPC s '= | 找项目文件 / 切 buffer / 全局搜索 / 恢复上次搜索 |
-| 选区与撤销 | =C-==（=SPC v=）/ =C--= / =C-x u=（=SPC b u=） | Tree-sitter 扩大/缩小选区 / 可视化撤销树（=vundo=） |
-| 侧边栏与弹窗 | =SPC e= / =SPC E= / =C-`=（=SPC w p=）/ =M-`= | Dirvish 侧边栏开关 / 收起呼出底部弹窗 / 轮换弹窗 |
-| Git 与 Diff | =SPC g g= / =SPC g D= / Magit =d M-d= | Magit 状态 / Difftastic AST 结构化 Diff |
-| 显示与工具 | =SPC u t= / =SPC u z= / =SPC u p= / =M-x my/hooks-describe= | 亮暗主题 / 居中写作 / 代理开关 / 查看启动 DAG 耗时 |
+| 分类         | 键位                                                | 说明                                               |
+|--------------+-----------------------------------------------------+----------------------------------------------------|
+| 文件与搜索   | =SPC SPC= / =SPC ,= / =SPC /= / =SPC s '=                   | 找项目文件 / 切 buffer / 全局搜索 / 恢复上次搜索   |
+| 选区与撤销   | =C-==（=SPC v=）/ =C--= / =C-x u=（=SPC b u=）                | Tree-sitter 扩大/缩小选区 / 可视化撤销树（=vundo=）  |
+| 侧边栏与弹窗 | =SPC e= / =SPC E= / =C-`=（=SPC w p=）/ =M-`=                 | Dirvish 侧边栏开关 / 收起呼出底部弹窗 / 轮换弹窗   |
+| Git 与 Diff  | =SPC g g= / =SPC g D= / Magit =d M-d=                     | Magit 状态 / Difftastic AST 结构化 Diff            |
+| 显示与工具   | =SPC u t= / =SPC u z= / =SPC u p= / =M-x my/hooks-describe= | 亮暗主题 / 居中写作 / 代理开关 / 查看启动 DAG 耗时 |
 
 * 多态 Local Leader（=SPC m=）速查
 
 =SPC m= 根据当前 buffer 的 =major-mode= 继承链自动切换对应动作（任意 buffer 通用 =SPC m .= → =embark-act=）：
 
-| 模式 | 常用 =SPC m= 键位 |
-|------+-------------------|
-| Markdown (=gfm-mode=) | =h= 源码/渲染切换、=i= 图片、=p= 贴图、=l= 链接、=c= 代码块、=x= 复选框、=t= 对齐表格、=e= 独立编辑代码块、=o= 打开链接 |
-| Org (=org-mode=) | =t= 切换 TODO、=x= 复选框、=p= 贴图、=i= 图片、=l= 链接、=e= 导出、='= 编辑代码块、=r= Refile、=s= 演示模式 |
-| Rust (=rust-ts-mode=) | =m= Cargo 菜单、=c= check、=b= build、=t= test、=r= run、=l= clippy、=f= fmt |
-| Go (=go/go-mod-ts-mode=) | =m= Go 菜单、=t= 单测（光标处）、=p= 测当前包、=T= 测全部、=b= build、=r= run、=v= vet、=o= 整理 imports、=d= mod tidy |
-| Elixir (=elixir/heex-ts-mode=) | =m= Mix 菜单、=c= compile、=t= test all、=v= verify file、=s= test at point、=R= rerun、=r= IEx、=f= format |
+| 模式                         | 常用 =SPC m= 键位                                                                                       |
+|------------------------------+-------------------------------------------------------------------------------------------------------|
+| Markdown (=gfm-mode=)          | =h= 源码/渲染切换、=i= 图片、=p= 贴图、=l= 链接、=c= 代码块、=x= 复选框、=t= 对齐表格、=e= 独立编辑代码块、=o= 打开链接 |
+| Org (=org-mode=)               | =t= 切换 TODO、=x= 复选框、=p= 贴图、=i= 图片、=l= 链接、=e= 导出、='= 编辑代码块、=r= Refile、=s= 演示模式             |
+| Rust (=rust-ts-mode=)          | =m= Cargo 菜单、=c= check、=b= build、=t= test、=r= run、=l= clippy、=f= fmt                                        |
+| Go (=go/go-mod-ts-mode=)       | =m= Go 菜单、=t= 单测（光标处）、=p= 测当前包、=T= 测全部、=b= build、=r= run、=v= vet、=o= 整理 imports、=d= mod tidy  |
+| Elixir (=elixir/heex-ts-mode=) | =m= Mix 菜单、=c= compile、=t= test all、=v= verify file、=s= test at point、=R= rerun、=r= IEx、=f= format           |
 
 * 编译与验证
 

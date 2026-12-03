@@ -12,6 +12,7 @@
 
 (declare-function evil-define-key* "evil-core")
 (declare-function markdown-demote "markdown-mode")
+(declare-function markdown-follow-thing-at-point "markdown-mode")
 (declare-function markdown-move-down "markdown-mode")
 (declare-function markdown-move-up "markdown-mode")
 (declare-function markdown-promote "markdown-mode")
@@ -21,6 +22,11 @@
 (declare-function my/local-leader-def "editor-keys")
 (declare-function my/prose-apply-heading-scales "lang-prose")
 (declare-function my/prose-layout "lang-prose")
+(declare-function pretty-tables-disable "pretty-tables")
+(declare-function pretty-tables-enable "pretty-tables")
+(declare-function pretty-tables-for-markdown--draw-delimiter "pretty-tables-for-markdown")
+(declare-function pretty-tables-for-markdown--tables "pretty-tables-for-markdown")
+(declare-function pretty-tables-redraw "pretty-tables")
 (defvar markdown-hide-markup)
 (defvar markdown-hide-urls)
 
@@ -33,6 +39,8 @@
       (let ((hide (not (or markdown-hide-markup markdown-hide-urls))))
         (markdown-toggle-markup-hiding (if hide 1 -1))
         (markdown-toggle-url-hiding (if hide 1 -1))
+        (when (fboundp 'pretty-tables-redraw)
+          (pretty-tables-redraw))
         (message "Markdown %s view" (if hide "rendered" "source")))
     (user-error "Not a Markdown buffer")))
 
@@ -43,11 +51,35 @@
       (markdown-toggle-inline-images)
     (user-error "Not a Markdown buffer")))
 
+;;; Pretty tables adaptor for `gfm-mode' / `markdown-mode' -----------------
+
+(define-minor-mode my/markdown-pretty-tables-mode
+  "Display GFM/Markdown pipe tables with `pretty-tables' aligned wrapping."
+  :lighter nil
+  (if my/markdown-pretty-tables-mode
+      (if (and (fboundp 'treesit-available-p)
+               (treesit-available-p)
+               (treesit-language-available-p 'markdown)
+               (require 'pretty-tables-for-markdown nil t))
+          (progn
+            (unless (treesit-parser-list nil 'markdown)
+              (treesit-parser-create 'markdown))
+            (pretty-tables-enable
+             :tables #'pretty-tables-for-markdown--tables
+             :separator #'pretty-tables-for-markdown--draw-delimiter
+             :line-break "<br[ \t]*/?>"
+             :face 'markdown-table-face
+             :follow (lambda () (markdown-follow-thing-at-point nil))))
+        (setq my/markdown-pretty-tables-mode nil))
+    (when (fboundp 'pretty-tables-disable)
+      (pretty-tables-disable))))
+
 ;;; Buffer setup -----------------------------------------------------------
 
 (defun my/markdown-mode-setup ()
-  "Configure prose layout and delimiter pairing for Markdown buffers."
+  "Configure prose layout, pretty tables, and delimiter pairing for Markdown."
   (my/prose-layout)
+  (my/markdown-pretty-tables-mode 1)
   (electric-pair-local-mode 1))
 
 ;;; Packages ---------------------------------------------------------------

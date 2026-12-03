@@ -34,11 +34,12 @@
     (setq my/fontsets-configured-p t)
     ;; Match 1 CJK glyph to 2 ASCII cells of JetBrains Mono so Org/Markdown
     ;; tables align natively without `valign-mode'.
+    (setf (alist-get "LXGW WenKai Mono" face-font-rescale-alist nil nil #'equal) 1.2)
     (setf (alist-get "LXGW WenKai" face-font-rescale-alist nil nil #'equal) 1.2)
     (setf (alist-get "PingFang SC" face-font-rescale-alist nil nil #'equal) 1.2)
     (dolist (script '(han cjk-misc))
-      (set-fontset-font t script (font-spec :family "LXGW WenKai")))
-    (dolist (script '(han cjk-misc))
+      (set-fontset-font t script (font-spec :family "LXGW WenKai Mono"))
+      (set-fontset-font t script (font-spec :family "LXGW WenKai") nil 'append)
       (set-fontset-font t script (font-spec :family "PingFang SC") nil 'append))
     (dolist (entry '((symbol "Apple Symbols")
                      ((#xe000 . #xf8ff) "Symbols Nerd Font Mono")
@@ -70,6 +71,13 @@
     (when-let* ((bg (face-background face nil t)))
       (set-face-attribute face nil :box `(:line-width 5 :color ,bg)))))
 
+(defun my/ui--refresh-org-table-face ()
+  "Give `org-table' a subtle card background matching the active Modus theme."
+  (when (facep 'org-table)
+    (when-let* ((bg (or (face-background 'org-block nil t)
+                        (face-background 'mode-line-inactive nil t))))
+      (set-face-attribute 'org-table nil :inherit 'fixed-pitch :background bg))))
+
 (defun my/toggle-theme ()
   "Toggle between warm light and soft dark deuteranopia Modus themes."
   (interactive)
@@ -80,6 +88,7 @@
     (when (and (eq system-type 'darwin) (display-graphic-p))
       (set-frame-parameter nil 'ns-appearance (if dark-p 'dark 'light)))
     (my/modeline--refresh-box)
+    (my/ui--refresh-org-table-face)
     (message "Theme: %s" target)))
 
 (my/leader-def "u t" #'my/toggle-theme "Toggle light/dark theme")
