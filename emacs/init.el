@@ -44,6 +44,7 @@
 (require 'lang-markdown)
 (require 'lang-org)
 (require 'lang-rust)
+(require 'lang-go)
 (require 'lang-elixir)
 (require 'lang-typst)
 
