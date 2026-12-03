@@ -18,6 +18,8 @@
 (declare-function evil-get-command-property "evil-common")
 (declare-function evil-global-set-key "evil")
 (declare-function evil-has-command-property-p "evil-common")
+(declare-function evil-jump-backward "evil-jumps")
+(declare-function evil-jump-forward "evil-jumps")
 (declare-function evil-mode "evil")
 (declare-function evil-next-visual-line "evil-commands")
 (declare-function evil-operator-range "evil-macros")
@@ -88,6 +90,9 @@
   (define-key evil-visual-state-map (kbd "gc") #'my/evil-comment)
   (dolist (state '(normal insert visual))
     (evil-global-set-key state (kbd "C-s") #'save-buffer))
+  ;; Mouse side buttons navigate Evil jump history (like browser/IDE back/forward).
+  (keymap-global-set "<mouse-8>" #'evil-jump-backward)
+  (keymap-global-set "<mouse-9>" #'evil-jump-forward)
   ;; Emacs 31 built-in writable *grep* / *xref* result buffers (`e').
   (with-eval-after-load 'grep
     (defvar grep-mode-map)

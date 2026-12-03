@@ -11,23 +11,61 @@
 ;;; Code:
 
 (declare-function emt-mode "emt")
-(declare-function org-redisplay-inline-images "org")
+(declare-function evil-goto-definition "evil-commands")
 (declare-function markdown-display-inline-images "markdown-mode")
+(declare-function markdown-follow-thing-at-point "markdown-mode")
+(declare-function markdown-link-p "markdown-mode")
+(declare-function org-in-regexp "org")
+(declare-function org-open-at-point "org")
+(declare-function org-redisplay-inline-images "org")
 (defvar emt-lib-path)
+(defvar org-link-any-re)
 
-;;; Cmd (super) shortcuts --------------------------------------------------
+;;; Cmd (super) shortcuts & smart mouse click ------------------------------
+
+(defun my/text-scale-reset ()
+  "Reset the current buffer's text scale to default."
+  (interactive)
+  (text-scale-set 0))
+
+(defun my/macos-cmd-click (event)
+  "VS Code-style Cmd+click at EVENT: follow links/URLs or jump to definition."
+  (interactive "e")
+  (mouse-set-point event)
+  (cond
+   ((and (derived-mode-p 'org-mode)
+         (fboundp 'org-in-regexp)
+         (or (org-in-regexp org-link-any-re 1)
+             (thing-at-point 'url t)))
+    (org-open-at-point))
+   ((and (derived-mode-p 'markdown-mode)
+         (fboundp 'markdown-link-p)
+         (markdown-link-p))
+    (markdown-follow-thing-at-point nil))
+   ((thing-at-point 'url t)
+    (browse-url-at-point))
+   ((and (derived-mode-p 'prog-mode) (fboundp 'evil-goto-definition))
+    (call-interactively #'evil-goto-definition))
+   ((derived-mode-p 'prog-mode)
+    (call-interactively #'xref-find-definitions))
+   (t
+    (user-error "Nothing to follow at click"))))
 
 (defun my/editor-macos-activate-keys ()
-  "Install standard macOS Cmd (super) editing shortcuts."
+  "Install standard macOS Cmd (super) editing, zoom, and click shortcuts."
   (when (eq system-type 'darwin)
-    (dolist (entry '(("s-s" . save-buffer)
-                     ("s-c" . kill-ring-save)
-                     ("s-v" . clipboard-yank)
-                     ("s-x" . kill-region)
-                     ("s-a" . mark-whole-buffer)
-                     ("s-z" . undo)
-                     ("s-Z" . undo-redo)
-                     ("s-f" . consult-line)))
+    (dolist (entry '(("s-s"         . save-buffer)
+                     ("s-c"         . kill-ring-save)
+                     ("s-v"         . clipboard-yank)
+                     ("s-x"         . kill-region)
+                     ("s-a"         . mark-whole-buffer)
+                     ("s-z"         . undo)
+                     ("s-Z"         . undo-redo)
+                     ("s-f"         . consult-line)
+                     ("s-="         . text-scale-increase)
+                     ("s--"         . text-scale-decrease)
+                     ("s-0"         . my/text-scale-reset)
+                     ("s-<mouse-1>" . my/macos-cmd-click)))
       (keymap-global-set (car entry) (cdr entry)))))
 
 ;;; macism input-source switching ------------------------------------------

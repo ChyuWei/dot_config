@@ -18,8 +18,12 @@
 (declare-function consult-fd "consult")
 (declare-function consult-ripgrep "consult")
 (defvar compilation-scroll-output)
+(defvar context-menu-functions)
 (defvar ediff-split-window-function)
 (defvar ediff-window-setup-function)
+(defvar mouse-wheel-flip-direction)
+(defvar mouse-wheel-scroll-amount)
+(defvar mouse-wheel-tilt-scroll)
 
 ;;; Files, backups and history ---------------------------------------------
 
@@ -68,8 +72,15 @@
       kill-do-not-save-duplicates t
       minibuffer-prompt-properties
       '(read-only t cursor-intangible t face minibuffer-prompt)
+      scroll-conservatively 101
       scroll-preserve-screen-position t
+      auto-window-vscroll nil
+      mouse-wheel-scroll-amount
+      '(2 ((shift) . hscroll) ((meta) . nil) ((control) . text-scale))
+      mouse-wheel-tilt-scroll t
+      mouse-wheel-flip-direction t
       mouse-drag-and-drop-region t
+      mouse-drag-and-drop-region-cross-program t
       isearch-wrap-pause 'no
       isearch-repeat-on-direction-change t
       isearch-allow-scroll t
@@ -175,9 +186,38 @@
         (with-current-buffer "*scratch*"
           (persistent-scratch-mode 1))))))
 
+(defun my/context-menu-ide (menu click)
+  "Add IDE navigation and Embark actions to the right-click context MENU."
+  (define-key-after menu [my-ide-sep] menu-bar-separator)
+  (when (fboundp 'xref-find-definitions)
+    (define-key-after menu [my-goto-def]
+      `(menu-item "Go to Definition"
+                  ,(lambda ()
+                     (interactive)
+                     (mouse-set-point click)
+                     (call-interactively #'xref-find-definitions)))))
+  (when (fboundp 'xref-find-references)
+    (define-key-after menu [my-find-refs]
+      `(menu-item "Find References"
+                  ,(lambda ()
+                     (interactive)
+                     (mouse-set-point click)
+                     (call-interactively #'xref-find-references)))))
+  (when (fboundp 'embark-act)
+    (define-key-after menu [my-embark-act]
+      `(menu-item "Embark Act…"
+                  ,(lambda ()
+                     (interactive)
+                     (mouse-set-point click)
+                     (call-interactively #'embark-act)))))
+  menu)
+
 (defun my/core-defaults-activate-editing ()
   "Enable global modes that affect the very first keystrokes and scrolling."
   (delete-selection-mode 1)
+  ;; Prevent accidental scroll-wheel paste and trackpad pinch zoom.
+  (keymap-global-set "<mouse-2>" #'ignore)
+  (keymap-global-set "<pinch>" #'ignore)
   (setq pixel-scroll-precision-large-scroll-height 40.0
         pixel-scroll-precision-use-momentum nil)
   (pixel-scroll-precision-mode 1)
@@ -189,6 +229,7 @@
   (global-auto-revert-mode 1)
   (winner-mode 1)
   (context-menu-mode 1)
+  (add-hook 'context-menu-functions #'my/context-menu-ide 80)
   (repeat-mode 1)
   (global-so-long-mode 1))
 

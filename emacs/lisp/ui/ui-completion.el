@@ -59,6 +59,12 @@
   :ensure nil
   :hook (minibuffer-setup . vertico-repeat-save))
 
+(use-package vertico-mouse
+  :after vertico
+  :ensure nil
+  :config
+  (vertico-mouse-mode 1))
+
 (use-package marginalia
   :ensure t
   :defer t
