@@ -20,13 +20,13 @@
     (my/init-run-hook-once 'my/idle-hook)
     (let ((ready-seconds (float-time (time-subtract (current-time) start))))
       (unless (and evil-mode which-key-mode vertico-mode global-corfu-mode
-                   doom-modeline-mode global-diff-hl-mode)
+                   global-diff-hl-mode)
         (error "A startup mode is disabled"))
       (unless (and (= org-imenu-depth 3)
                    (equal markdown-max-image-size '(111 . 222)))
         (error "Document settings were applied before their library loaded"))
       (dolist (feature '(eglot ol indent-bars rainbow-delimiters symbol-overlay
-                        tempel tempel-collection dsh-emacs org markdown-mode markdown-ts-mode
+                        tempel tempel-collection org markdown-mode markdown-ts-mode
                         org-appear org-tree-slide markdown-ts-appear))
         (when (featurep feature)
           (error "Unnecessary eager load: %S" feature)))

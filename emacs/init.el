@@ -1,36 +1,95 @@
-;;; init.el --- Emacs 31 configuration -*- lexical-binding: t; -*-
+;;; init.el --- Emacs 31 configuration (composition root & startup DAG) -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 
-;; A small entry point.  The actual configuration is split into modules in
-;; lisp/, each one responsible for a single area.
+;; Single composition root:
+;;   1. Load all declarative modules across five semantic layers under lisp/:
+;;        core/    hooks/DAG engine, packages, cached PATH, built-in defaults
+;;        editor/  Evil, thin global/polymorphic keybindings, macOS helpers
+;;        ui/      fonts/theme/modeline, completion/outline, Dired/Dirvish
+;;        lang/    thin generic bases + self-contained language/writing slices
+;;        tools/   deferred applications & session proxy
+;;   2. Wire every startup activation function in an explicit topological DAG
+;;      (`my/dag-wire'): zero-dependency nodes run first, `:after' edges
+;;      enforce downstream ordering, and `M-x my/hooks-describe' prints the
+;;      resolved execution plan.
 
 ;;; Code:
 
-;; Named startup hooks.  Loaded here, not from early-init: the only hook
-;; that would need to be earlier (`before-init-hook') is not wired (see
-;; init-hooks.el), so everything this layer relays is triggered after this
-;; file has been read.  The guard keeps a second `load init.el' harmless.
-(unless (featurep 'init-hooks)
-  (load (expand-file-name "init-hooks.el" user-emacs-directory) t t))
+(let ((lisp-root (expand-file-name "lisp" user-emacs-directory)))
+  (dolist (subdir '("core" "editor" "ui" "lang" "tools"))
+    (add-to-list 'load-path (expand-file-name subdir lisp-root))))
 
-(add-to-list 'load-path (expand-file-name "lisp" user-emacs-directory))
+;;; 1. Load declarative modules --------------------------------------------
 
-(require 'init-packages)     ; archives, use-package, no-littering
-(require 'init-env)          ; import shell PATH after window setup
-(require 'init-ui)           ; fonts, theme, frame -- before anything that prints
-(require 'init-defaults)     ; editing, files, sessions
-(require 'init-profile)      ; which keybinding profile is active
-(require 'init-evil)         ; Evil declarations, enabled only in the vim profile
-(require 'init-completion)   ; vertico, consult, embark, corfu
-(require 'init-eglot)        ; installed local language servers, no downloads
-(require 'init-markdown)     ; Markdown reading/editing
-(require 'init-org)          ; Org reading/capture/agenda
-(require 'init-outline)      ; breadcrumbs and outline sidebar
-(require 'init-keys)         ; leader table + the active profile's keys
-;; Last, and it installs on demand: an application is optional and must never
-;; keep the editor from starting (see init-app.el).
-(require 'init-app)
+;; Core
+(require 'core-hooks)
+(require 'core-packages)
+(require 'core-env)
+(require 'core-defaults)
+
+;; Editor
+(require 'editor-evil)
+(require 'editor-keys)
+(require 'editor-macos)
+
+;; UI
+(require 'ui-appearance)
+(require 'ui-completion)
+(require 'ui-dired)
+
+;; Languages & writing (thin bases + self-contained vertical slices)
+(require 'lang-base)
+(require 'lang-prose)
+(require 'lang-markdown)
+(require 'lang-org)
+(require 'lang-rust)
+(require 'lang-elixir)
+(require 'lang-typst)
+
+;; Tools & applications
+(require 'tools-proxy)
+(require 'tools-apps)
+
+;;; 2. Startup lifecycle DAG -----------------------------------------------
+
+;; Stage 1: after-init (before command-line files are visited)
+(my/dag-wire
+ 'my/after-init-hook
+ '(modeline   my/ui-appearance-activate-modeline)
+ '(line-nums  my/core-defaults-activate-display)
+ '(treesit    my/lang-base-activate-treesit)
+ '(files      my/core-defaults-activate-files)
+ '(editing    my/core-defaults-activate-editing)
+ '(macos-keys my/editor-macos-activate-keys))
+
+;; Stage 2: startup (after command-line arguments are handled)
+(my/dag-wire
+ 'my/startup-hook
+ '(scratch my/core-defaults-activate-scratch))
+
+;; Stage 3: window-ready (frame ready, before first user input)
+(my/dag-wire
+ 'my/window-ready-hook
+ '(evil        my/editor-evil-activate)
+ '(display     my/ui-appearance-activate-display)
+ '(popper      my/ui-appearance-activate-popper)
+ '(completion  my/ui-completion-activate)
+ '(env         my/core-env-activate       :after (display))
+ '(dired       my/ui-dired-activate       :after (env))
+ '(proxy       my/tools-proxy-activate    :after (env))
+ '(eglot-retry my/eglot-retry-after-path  :after (env))
+ '(keys        my/editor-keys-activate    :after (evil completion)))
+
+;; Stage 4: idle (deferred until Emacs settles idle)
+(my/dag-wire
+ 'my/idle-hook
+ '(session    my/core-defaults-activate-session)
+ '(formatting my/lang-base-activate-formatting)
+ '(companions my/editor-evil-activate-companions)
+ '(diff-hl    my/ui-appearance-activate-diff-hl)
+ '(direnv     my/core-env-activate-direnv)
+ '(cjk        my/editor-macos-activate-cjk))
 
 (provide 'init)
 

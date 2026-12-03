@@ -31,7 +31,7 @@ cd rime && python3 rime.py config
 
 * Emacs
 
-[[file:emacs/][Emacs 31 配置]] — 以 Markdown / Org 阅读与写作为主，包含补全、主题与 macOS 字体设置。
+[[file:emacs/README.org][Emacs 31 配置]] — 5 层声明式模块 + 启动 DAG，面向 Vim 键位、Markdown / Org 写作与 Rust / Elixir / Typst 开发。
 
 * 安装
 

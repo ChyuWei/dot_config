@@ -11,14 +11,30 @@
 
 ;;; Startup and runtime performance ---------------------------------------
 
-;; Use a larger GC budget while loading, then restore the interactive budget.
+;; Temporarily disable regex file-name handlers during startup so every
+;; `load' / `require' skips Tramp/archive/compression regex checks.
+(defvar my/default-file-name-handler-alist file-name-handler-alist)
+(setq file-name-handler-alist nil)
+
+;; Use a larger GC budget while loading, then settle into an interactive
+;; budget paired with focus-out collection so GC pauses stay out of typing.
 (setq gc-cons-threshold (* 128 1024 1024)
       gc-cons-percentage 0.6)
 
+(defun my/gc-on-focus-out ()
+  "Run garbage collection when all Emacs frames lose focus."
+  (unless (frame-focus-state)
+    (garbage-collect)))
+
 (add-hook 'emacs-startup-hook
           (lambda ()
-            (setq gc-cons-threshold (* 32 1024 1024)
-                  gc-cons-percentage 0.1)))
+            (setq file-name-handler-alist
+                  (delete-dups (append file-name-handler-alist
+                                       my/default-file-name-handler-alist))
+                  gc-cons-threshold (* 64 1024 1024)
+                  gc-cons-percentage 0.1)
+            (add-function :after after-focus-change-function
+                          #'my/gc-on-focus-out)))
 
 (setq read-process-output-max (* 4 1024 1024)
       ;; init-packages.el activates packages after configuring the archives.
@@ -28,41 +44,16 @@
       ;; Prefer edited source over stale bytecode.
       load-prefer-newer t
       ;; Avoid rebuilding large CJK/emoji fontsets.
-      inhibit-compacting-font-caches t)
+      inhibit-compacting-font-caches t
+      ;; Keep redisplay and scrolling snappy under rapid input (e.g. holding j/k).
+      redisplay-skip-fontification-on-input t
+      fast-but-imprecise-scrolling t
+      jit-lock-defer-time 0
+      ;; Skip bidirectional text scanning (LTR-only notes & code).
+      bidi-inhibit-bpa t)
 
-;;; Faster `load' lookups -----------------------------------------------
-
-;; `load' walks the whole `load-path' (78 entries here) for every file it has
-;; to find, and a full miss costs ~1.2ms.  Remembering the directory a file was
-;; found in lets the next lookup try it first; the rest of the path stays
-;; behind it, so a stale entry can only cost time, never break a load.
-;; Measured on this machine: see the note in README (startup is dominated by
-;; other work, so the gain is small -- the point is that it is never a loss).
-(defvar my/load-path--directories (make-hash-table :test #'equal)
-  "Map of file name to the directory `load' last found it in.")
-
-(defun my/load-path-filter (path file suffixes)
-  "Return PATH with the directory that served FILE last time moved up front."
-  (let* ((base (file-name-sans-extension file))
-         (dir (or (gethash file my/load-path--directories)
-                  (catch 'found
-                    (dolist (suffix suffixes)
-                      (when-let* ((hit (gethash (concat base suffix)
-                                                my/load-path--directories)))
-                        (throw 'found hit)))))))
-    (if (and dir (member dir path))
-        (cons dir (delete dir (copy-sequence path)))
-      path)))
-
-(defun my/load-path--remember (file)
-  "Record the directory FILE was loaded from, for `my/load-path-filter'."
-  (when (and (stringp file) (file-name-absolute-p file))
-    (puthash (file-name-nondirectory file) (file-name-directory file)
-             my/load-path--directories)))
-
-;; Emacs 31: `load-path-filter-function' is consulted by `load' itself.
-(setq load-path-filter-function #'my/load-path-filter)
-(add-hook 'after-load-functions #'my/load-path--remember)
+(setq-default bidi-display-reordering 'left-to-right
+              bidi-paragraph-direction 'left-to-right)
 
 ;;; Initial frame ---------------------------------------------------------
 
@@ -72,6 +63,9 @@
 (add-to-list 'default-frame-alist '(font . "JetBrains Mono-16"))
 (add-to-list 'default-frame-alist '(width . 120))
 (add-to-list 'default-frame-alist '(height . 40))
+(when (eq system-type 'darwin)
+  (add-to-list 'default-frame-alist '(ns-transparent-titlebar . t))
+  (add-to-list 'default-frame-alist '(ns-appearance . light)))
 ;; `initial-frame-alist' is separate from `default-frame-alist'; use the
 ;; correct font from the very first frame so there is no small-to-large flash.
 (add-to-list 'initial-frame-alist '(font . "JetBrains Mono-16"))
@@ -80,10 +74,34 @@
 (tool-bar-mode -1)
 (scroll-bar-mode -1)
 
-;; A built-in theme, loaded here so the very first frame is drawn with it.
-;; Built-in themes live in etc/themes and are on `custom-theme-load-path'
-;; already; package themes would need the package system, which starts later.
-(load-theme 'modus-operandi t)
+;; Built-in Modus Themes (WCAG AAA >= 7:1 contrast, red-green color-vision
+;; friendly deuteranopia palette) with softened, non-glaring backgrounds:
+;;   - Light default: warm parchment (#f6f1e7) instead of blinding #ffffff
+;;   - Dark toggle  : deep slate (#141824) instead of harsh #000000
+(setq modus-themes-italic-constructs t
+      modus-themes-bold-constructs t
+      modus-themes-common-palette-overrides
+      '((fringe unspecified)
+        (border-mode-line-active unspecified)
+        (border-mode-line-inactive unspecified)
+        (bg-mode-line-active bg-dim))
+      modus-operandi-deuteranopia-palette-overrides
+      '((bg-main "#f6f1e7")
+        (bg-dim "#ebe3d5")
+        (bg-active "#e0d6c5")
+        (bg-inactive "#efe8dc")
+        (fg-main "#1e1e1e")
+        (bg-prose-block-contents "#efe8dc")
+        (bg-prose-block-delimiter "#e6ddce"))
+      modus-vivendi-deuteranopia-palette-overrides
+      '((bg-main "#141824")
+        (bg-dim "#1d2233")
+        (bg-active "#2a3147")
+        (bg-inactive "#191e2d")
+        (fg-main "#eceff4")
+        (bg-prose-block-contents "#1a2030")
+        (bg-prose-block-delimiter "#232a3e")))
+(load-theme 'modus-operandi-deuteranopia t)
 
 (provide 'early-init)
 
