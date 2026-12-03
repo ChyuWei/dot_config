@@ -19,6 +19,7 @@
 (declare-function my/prose-layout "lang-prose")
 (declare-function org-appear-mode "org-appear")
 (declare-function org-babel-do-load-languages "org")
+(declare-function org-link-preview-region "ol")
 (declare-function org-metadown "org")
 (declare-function org-metaleft "org")
 (declare-function org-metaright "org")
@@ -83,12 +84,12 @@
       "* %U\n%?\n" :empty-lines 1))
    ;; Babel
    org-babel-python-command "python3"
-   org-plantuml-exec-mode 'plantuml
    org-confirm-babel-evaluate nil)
 
   (my/prose-apply-heading-scales "org-level-")
 
   (advice-add 'org-babel-execute-src-block :before #'my/org--load-babel-languages)
+  (add-hook 'org-babel-after-execute-hook #'my/org--redisplay-babel-images)
   (add-to-list 'org-src-lang-modes '("rust" . rust-ts))
 
   ;; Allow CJK characters directly adjacent to `*bold*', `~code~', etc.
@@ -118,8 +119,85 @@
   (org-babel-do-load-languages
    'org-babel-load-languages
    '((emacs-lisp . t) (shell . t) (python . t)
-     (sql . t) (sqlite . t) (org . t)
-     (dot . t) (plantuml . t))))
+     (sql . t) (sqlite . t) (org . t))))
+
+(defun my/org--redisplay-babel-images ()
+  "Refresh inline images immediately after executing a diagram Babel block."
+  (when (and (derived-mode-p 'org-mode)
+             (fboundp 'org-link-preview-region))
+    (org-link-preview-region nil t)))
+
+;;; Modern diagram Babel backends (`merman-cli' & `d2') --------------------
+
+(defvar org-babel-default-header-args:mermaid
+  '((:results . "file graphics") (:exports . "results"))
+  "Default header arguments for Mermaid Org Babel blocks.")
+
+(defvar org-babel-default-header-args:d2
+  '((:results . "file graphics") (:exports . "results"))
+  "Default header arguments for D2 Org Babel blocks.")
+
+(defun my/org--run-diagram-cli (program args out-file)
+  "Run diagram CLI PROGRAM with ARGS producing OUT-FILE."
+  (let ((bin (executable-find program)))
+    (unless bin
+      (user-error "Diagram tool `%s' not found on PATH" program))
+    (when-let* ((dir (file-name-directory (expand-file-name out-file))))
+      (make-directory dir t))
+    (with-temp-buffer
+      (let ((status (apply #'call-process bin nil t nil args)))
+        (unless (zerop status)
+          (user-error "%s failed (%d): %s"
+                      program status (string-trim (buffer-string))))))))
+
+(defun org-babel-execute:mermaid (body params)
+  "Render a Mermaid block BODY using `merman-cli' (Rust, headless).
+Supports `:file', `:format', and extra `:cmdline' arguments."
+  (let* ((out-file (or (alist-get :file params)
+                       (user-error "Mermaid block requires :file (e.g. :file diagram.svg)")))
+         (ext (downcase (or (file-name-extension out-file) "svg")))
+         (fmt (or (alist-get :format params) ext))
+         (extra (when-let* ((cmd (alist-get :cmdline params)))
+                  (split-string-and-unquote cmd)))
+         (in-file (make-temp-file "org-mermaid-" nil ".mmd")))
+    (unwind-protect
+        (progn
+          (with-temp-file in-file (insert body "\n"))
+          (my/org--run-diagram-cli
+           "merman-cli"
+           (append (list "render" "-q" "-f" fmt)
+                   ;; Emacs librsvg does not render <foreignObject>; use pure <text>.
+                   (when (equal fmt "svg") (list "--svg-pipeline" "resvg-safe"))
+                   extra
+                   (list in-file "-o" (expand-file-name out-file)))
+           out-file))
+      (ignore-errors (delete-file in-file)))
+    nil))
+
+(defun org-babel-execute:d2 (body params)
+  "Render a D2 block BODY using `d2' (Go).
+Supports `:file', `:theme', `:layout', `:sketch', and `:cmdline'."
+  (let* ((out-file (or (alist-get :file params)
+                       (user-error "D2 block requires :file (e.g. :file arch.svg)")))
+         (theme (alist-get :theme params))
+         (layout (alist-get :layout params))
+         (sketch (alist-get :sketch params))
+         (extra (when-let* ((cmd (alist-get :cmdline params)))
+                  (split-string-and-unquote cmd)))
+         (in-file (make-temp-file "org-d2-" nil ".d2")))
+    (unwind-protect
+        (progn
+          (with-temp-file in-file (insert body "\n"))
+          (my/org--run-diagram-cli
+           "d2"
+           (append (when theme (list "--theme" (format "%s" theme)))
+                   (when layout (list "--layout" (format "%s" layout)))
+                   (when sketch (list "--sketch"))
+                   extra
+                   (list in-file (expand-file-name out-file)))
+           out-file))
+      (ignore-errors (delete-file in-file)))
+    nil))
 
 ;;; Enhancements & exporters -----------------------------------------------
 

@@ -1,13 +1,13 @@
 #+TITLE: Emacs 配置
-#+DESCRIPTION: Emacs 31 配置 — 5 层声明式模块 + 启动 DAG（Vim 键位、Markdown/Org 写作、Rust/Elixir/Typst 开发）
+#+DESCRIPTION: Emacs 31 配置 — 5 层声明式模块 + 启动 DAG（Vim 键位、Markdown/Org 写作、Rust/Go/Elixir/Typst 开发）
 
 * 要求与外部依赖
 
 - Emacs 31.1+（带 module support）
 - 核心工具：=ripgrep=、=fd=、=coreutils=（=gls=）、=zoxide=、=git=、=macism=（macOS 中英文自动切换）
-- 增强工具：=difftastic=（=difft=，AST 结构化 Diff）、=direnv=（按目录隔离项目环境）
+- 增强工具：=difftastic=（=difft=，AST 结构化 Diff）、=direnv=（按目录隔离项目环境）、=merman-cli=（Rust 无头 Mermaid）、=d2=（Go 架构图）
 - 字体：JetBrains Mono、LXGW WenKai、Symbols Nerd Font Mono
-- 可选：=rustfmt= / =expert= / =tinymist= / =typst= / =graphviz= / =plantuml= / =pngpaste=
+- 可选：=rustfmt= / =gopls= / =expert= / =tinymist= / =typst= / =pngpaste=
 
 * 架构设计：薄通用层 + 垂直切片 + 启动 DAG
 
@@ -31,8 +31,9 @@
 | =lang/= | [[file:lisp/lang/lang-base.el][lang-base.el]] | 编程公共底座：tree-sitter 注册、Eglot（零日志、按需启动）、Flymake、Apheleia、代码辅助 |
 | =lang/= | [[file:lisp/lang/lang-prose.el][lang-prose.el]] | 写作公共底座：Olivetti 居中（=SPC u z=）、标题层级、中英混排软折行 |
 | =lang/= | [[file:lisp/lang/lang-markdown.el][lang-markdown.el]] | Markdown（=gfm-mode= + =edit-indirect= + =SPC m h= 源码/渲染切换） |
-| =lang/= | [[file:lisp/lang/lang-org.el][lang-org.el]] | Org（=org-modern=、=org-appear=、中文无缝强调、延迟加载 Babel 与导出器） |
+| =lang/= | [[file:lisp/lang/lang-org.el][lang-org.el]] | Org（=org-modern=、=org-appear=、中文无缝强调、延迟 Babel 与导出器、=merman-cli= / =d2= 原生出图） |
 | =lang/= | [[file:lisp/lang/lang-rust.el][lang-rust.el]] | Rust（=rust-ts-mode= + =cargo-transient= + =SPC m=） |
+| =lang/= | [[file:lisp/lang/lang-go.el][lang-go.el]] | Go（=go/go-mod-ts-mode= + =gopls= + 保存自动整理 imports + =gofmt= + =SPC m=） |
 | =lang/= | [[file:lisp/lang/lang-elixir.el][lang-elixir.el]] | Elixir / HEEx（=elixir/heex-ts-mode= + Expert LSP + Mix/ExUnit/IEx + =SPC m=） |
 | =lang/= | [[file:lisp/lang/lang-typst.el][lang-typst.el]] | Typst（=typst-ts-mode= + Tinymist LSP） |
 | =tools/= | [[file:lisp/tools/tools-proxy.el][tools-proxy.el]] | 会话临时代理开关（=SPC u p=，自动排除 localhost，modeline 显示 🫡） |
@@ -57,6 +58,7 @@
 | Markdown (=gfm-mode=) | =h= 源码/渲染切换、=i= 图片、=p= 贴图、=l= 链接、=c= 代码块、=x= 复选框、=t= 对齐表格、=e= 独立编辑代码块、=o= 打开链接 |
 | Org (=org-mode=) | =t= 切换 TODO、=x= 复选框、=p= 贴图、=i= 图片、=l= 链接、=e= 导出、='= 编辑代码块、=r= Refile、=s= 演示模式 |
 | Rust (=rust-ts-mode=) | =m= Cargo 菜单、=c= check、=b= build、=t= test、=r= run、=l= clippy、=f= fmt |
+| Go (=go/go-mod-ts-mode=) | =m= Go 菜单、=t= 单测（光标处）、=p= 测当前包、=T= 测全部、=b= build、=r= run、=v= vet、=o= 整理 imports、=d= mod tidy |
 | Elixir (=elixir/heex-ts-mode=) | =m= Mix 菜单、=c= compile、=t= test all、=v= verify file、=s= test at point、=R= rerun、=r= IEx、=f= format |
 
 * 编译与验证
